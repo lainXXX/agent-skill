@@ -3,12 +3,15 @@ package top.javarem.skillDemo.controller;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import top.javarem.skillDemo.config.ToolsManager;
+import top.javarem.skillDemo.config.tool.ToolsManager;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @Author: rem
@@ -27,14 +30,17 @@ public class ChatController {
     private ToolsManager toolsManager;
 
     @PostMapping("/user/input")
-    public String chat(String question) {
+    public String chat(String question, String sessionId) {
 
         try {
             List<String> allToolNames = toolsManager.getAllToolNames();
             String response = openAiChatClient.prompt()
                     .user(question)
                     .toolNames(allToolNames.toArray(new String[0]))
-                    .advisors(spec -> spec.param("is_skip_skill", true))
+                    // 传递参数给已有的 advisors（不会覆盖 AiConfig 中的配置）
+                    .advisors(spec -> spec
+                            .param(ChatMemory.CONVERSATION_ID, sessionId)
+                            .param("is_skip_skill", false))
                     .call()
                     .content();
 

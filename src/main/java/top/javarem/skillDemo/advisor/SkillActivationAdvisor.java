@@ -18,6 +18,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.Ordered;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -70,7 +71,7 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
         // 是否跳过技能匹配
         Boolean skip = (Boolean) request.context().getOrDefault("is_skip_skill", false);
         if (skip) return request;
-
+        log.info("Matching skills for user prompt: {}", request.prompt().getUserMessage().getText());
         Prompt prompt = request.prompt();
         String userPrompt = prompt.getUserMessage().getText();
 
@@ -106,7 +107,7 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
 
     @Override
     public int getOrder() {
-        return 0;
+        return Ordered.LOWEST_PRECEDENCE;
     }
 
     /**

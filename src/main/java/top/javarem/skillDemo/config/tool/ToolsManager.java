@@ -1,8 +1,5 @@
-package top.javarem.skillDemo.config;
+package top.javarem.skillDemo.config.tool;
 
-import jakarta.annotation.PostConstruct;
-import org.apache.catalina.core.ApplicationContext;
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanPostProcessor;

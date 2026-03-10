@@ -1,19 +1,24 @@
-package top.javarem.skillDemo.tool;
+package top.javarem.skillDemo.config.tool;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Description;
 import org.springframework.ai.tool.annotation.ToolParam;
 
 import java.io.*;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 @Configuration
+@Slf4j
 public class AgentSystemToolsConfig {
     // 1.1 定义输入参数的 Schema（使用 @ToolParam 让大模型知道怎么传参）
     public record ReadRequest(
@@ -42,31 +47,104 @@ public class AgentSystemToolsConfig {
     // ==========================================
     // 2. 定义 Bash (脚本执行) 工具
     // ==========================================
-    
+
+    /**
+     * 定义请求对象
+     */
     public record BashRequest(
-        @ToolParam(description = "需要执行的终端命令，例如 python scripts/gen.py --rows 10") String command
+            @ToolParam(description = "要在终端执行的完整命令字符串（Windows CMD 语法）") String command
     ) {}
 
     @Bean("Bash")
-    @Description("在终端执行 Windows CMD 或 Python 脚本指令。仅返回控制台输出结果，不会读取脚本源码。")
+    @Description("在 Windows 终端执行安全指令。具备噪音过滤和长输出截断功能，防止上下文爆炸。")
     public Function<BashRequest, String> bashTool() {
         return request -> {
-            try {
-                System.out.println("🤖 [Tool 执行] 正在运行命令: " + request.command());
-                Process process = new ProcessBuilder("cmd", "/c", request.command())
-                        .directory(new java.io.File(System.getProperty("user.dir")))
-                        .start();
-                
-                // 等待执行完毕并获取输出（Windows CMD 使用 GBK 编码）
-                process.waitFor();
-                String output = new String(process.getInputStream().readAllBytes(), "GBK");
-                String error = new String(process.getErrorStream().readAllBytes(), "GBK");
+            String cmd = request.command();
 
-                return output.isEmpty() ? error : output;
+            // 1. 安全检查：拦截危险命令
+            if (isDangerous(cmd)) {
+                return "拒绝执行：检测到潜在的危险操作（如删除、系统修改等）。本工具仅允许查询和基础脚本运行。";
+            }
+
+            // 2. 噪音策略：优化 tree/dir 命令
+            if (cmd.contains("tree") && !cmd.contains("target") && cmd.length() < 15) {
+                return "执行被拦截：直接运行全局 'tree' 会产生海量输出。请指定具体的文件夹路径，例如 'tree /f src'。";
+            }
+
+            try {
+                log.info("🤖 [Tool 执行] 正在运行命令: {}", cmd);
+
+                // 3. 构建进程
+                ProcessBuilder pb = new ProcessBuilder("cmd", "/c", cmd);
+                pb.directory(new File(System.getProperty("user.dir")));
+                pb.redirectErrorStream(true); // 合并错误流
+
+                Process process = pb.start();
+
+                // 4. 实时读取输出（防止缓冲区溢出死锁）
+                StringBuilder output = new StringBuilder();
+                // Windows CMD 通常使用 GBK (System.getProperty("sun.jnu.encoding") 亦可)
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), Charset.forName("GBK")))) {
+
+                    String line;
+                    int lineCount = 0;
+                    while ((line = reader.readLine()) != null) {
+                        // 智能过滤：跳过常见的干扰目录（虽然 tree 不原生支持，但我们在 Java 层过滤输出）
+                        if (isNoiseLine(line)) continue;
+
+                        output.append(line).append("\n");
+                        lineCount++;
+
+                        // 5. 严格截断：防止 Token 爆炸 (限制为约 8000 字符)
+                        if (output.length() > 8000) {
+                            output.append("\n[系统警告]：输出内容过长，已自动截断。建议使用更精确的命令或配合 findstr 过滤。");
+                            process.destroy(); // 强行终止子进程
+                            break;
+                        }
+                    }
+                }
+
+                // 6. 超时保护：设定 15 秒强制超时
+                boolean finished = process.waitFor(15, TimeUnit.SECONDS);
+                if (!finished) {
+                    process.destroyForcibly();
+                    return "执行超时：命令运行超过 15 秒，已强制终止。当前部分输出：\n" + output.toString();
+                }
+
+                String finalResult = output.toString().trim();
+                return finalResult.isEmpty() ? "命令执行成功，但无控制台输出。" : finalResult;
+
             } catch (Exception e) {
+                log.error("命令执行异常", e);
                 return "命令执行异常: " + e.getMessage();
             }
         };
+    }
+
+    /**
+     * 安全审计：黑名单机制
+     */
+    private boolean isDangerous(String cmd) {
+        String c = cmd.toLowerCase();
+        List<String> blackList = Arrays.asList(
+                "del ", "rd ", "rmdir ", "format ", "mklink ",
+                "net user", "net localgroup", "shutdown ", "reg ",
+                "attrib ", "chkdsk", "diskpart"
+        );
+        return blackList.stream().anyMatch(c::contains);
+    }
+
+    /**
+     * 噪音过滤：移除输出中的垃圾信息
+     */
+    private boolean isNoiseLine(String line) {
+        String l = line.toLowerCase();
+        // 过滤 node_modules, .git, target 等目录的展开内容
+        return l.contains("node_modules") ||
+                l.contains(".git\\") ||
+                l.contains("target\\") ||
+                l.contains(".idea\\");
     }
 
     public record WriteRequest(

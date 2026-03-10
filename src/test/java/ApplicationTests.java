@@ -1,15 +1,14 @@
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import top.javarem.skillDemo.Application;
-import top.javarem.skillDemo.advisor.SkillActivationAdvisor;
 import top.javarem.skillDemo.controller.ChatController;
-import top.javarem.skillDemo.service.SkillActivationService;
-import top.javarem.skillDemo.service.SkillDiscoveryService;
+import top.javarem.skillDemo.config.skill.SkillInitializer;
+
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,7 +21,7 @@ class ApplicationTests {
     private ChatClient openAiChatClient;
 
     @Autowired
-    private SkillDiscoveryService skillDiscoveryService;
+    private SkillInitializer skillInitializer;
 
     @Autowired
     private ChatController chatController;
@@ -44,7 +43,7 @@ class ApplicationTests {
     @Test
     public void testSkillDiscovery() {
         // 验证 skill 发现服务已启动
-        assertNotNull(skillDiscoveryService);
+        assertNotNull(skillInitializer);
         log.info("Skill discovery service loaded successfully");
     }
 
@@ -53,10 +52,15 @@ class ApplicationTests {
         String message = """
                 使用writing-skill帮我创建一个文档同步的新技能 用于指导Claude写注释、README、更新文档。确保代码逻辑的变更会同步反映在 CLAUDE.md 或项目文档中。
                 """;
-        String response = chatController.chat(message);
+        String response = chatController.chat(message, "sessionId");
         log.info("Chat response: {}", response);
         assertNotNull(response);
     }
 
+    @Test
+    public void testSkillActivation() {
+
+        List<String> brainstorming = List.of("writing-skill", "brainstorming");
+    }
 
 }
