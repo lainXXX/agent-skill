@@ -1,0 +1,78 @@
+server:
+  port: 8080
+  tomcat:
+    mbeanregistry:
+      enabled: true
+    max-connections: 200
+    threads:
+      max: 150        # 设定处理客户请求的线程的最大数目，决定了服务器可以同时响应客户请求的数,默认200
+      min-spare: 50   # 初始化线程数,最小空闲线程数,默认是10
+    accept-count: 10  # 等待队列长度
+
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    username: postgres
+    password: Lain_007
+    url: jdbc:postgresql://117.72.210.49:15432/springai
+    type: com.zaxxer.hikari.HikariDataSource
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 2
+      idle-timeout: 30000
+      connection-timeout: 30000
+  ai:
+    chat:
+      client:
+        observations:
+          log-prompt: true
+          log-completion: true
+    vectorstore:
+      pgvector:
+        embedding-dimension: 1024
+        distance-type: COSINE_DISTANCE
+        index-type: HNSW
+    embedding:
+      # 显式指定使用智谱 embedding
+      model: zhipuai
+    openai:
+      api-key: sk-cp-iCPIn304RzaQmSahTD9_GtaDCJVxSYyR1xKbWZrNlEdoVtoXG2cSv78AKM_Mu2E2h4l25oX-8cC11eJK3worf2qhpmykZEZwTAq4eaWZTnZqXawM1lb-9_U
+      # 注意：地址是 https://api.minimaxi.com/v1
+      base-url: https://api.minimaxi.com
+      chat:
+        options:
+          # 使用 M2.5 系列模型
+          model: MiniMax-M2.5
+          # 官方建议推理模型 temperature 设为 1.0
+          temperature: 1.0
+          max-tokens: 16000
+    # 向量嵌入配置
+    zhipuai:
+      api-key: eba47b795b6a4b828eb81df14e09500a.50FgIRxjwMFZQALh
+      options:
+        model: embedding-3
+
+
+logging:
+  level:
+    org.springframework.web.client.RestClient: DEBUG
+
+    # 开启 Spring AI 核心包的调试日志
+    org.springframework.ai: DEBUG
+    # 开启底层模型客户端（如 OpenAI）的调试日志
+    org.springframework.ai.openai.api: DEBUG
+    # 开启后打印 LLM 完整请求/响应
+    top.javarem.skillDemo.service.SkillActivationService: TRACE
+
+# Skill 配置
+skill:
+  discovery:
+    enabled: true
+    path: classpath:/skills/**/SKILL.md
+  activation:
+    #向量相似度阈值
+    vector-threshold: 0.2
+    #返回 Top K
+    top-k: 5

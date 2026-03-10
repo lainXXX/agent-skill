@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn dependency:resolve:*)",
+      "Bash(java -version)",
+      "Bash(set:*)",
+      "Bash(D:/Develop/ai/postHub-mcp/skills-demo/mvnw:*)",
+      "Bash(cat:*)",
+      "Bash(mvnw compile -q)",
+      "Bash(cmd /c:*)"
+    ]
+  }
+}

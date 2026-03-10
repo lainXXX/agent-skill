@@ -1,0 +1,238 @@
+[
+  {
+    "table": "ingredients",
+    "database": "cake_shop_db",
+    "count": 50,
+    "truncate": true,
+    "mapping": {
+      "name": "concat('原料', pystr(3,5))",
+      "unit": ["个", "kg", "克", "升", "毫升", "盒", "包"],
+      "cost_price": "concat(random_int(1, 500), '.', random_int(0, 99))",
+      "warning_stock": "random_int(5, 100)",
+      "description": "pystr(10, 30)",
+      "is_active": [1, 1, 1, 0]
+    }
+  },
+  {
+    "table": "desserts",
+    "database": "cake_shop_db",
+    "count": 30,
+    "truncate": true,
+    "mapping": {
+      "category_id": "random_int(1, 8)",
+      "name": "concat('甜品', pystr(2,4))",
+      "code": "concat('DS', pystr(2,2), sequence(1))",
+      "image_url": "concat('https://example.com/images/', pystr(8,12), '.jpg')",
+      "description": "text",
+      "sale_price": "random_int(10, 200)",
+      "cost_price": "random_int(5, 100)",
+      "production_time": "random_int(10, 120)",
+      "is_seasonal": [0, 0, 0, 1],
+      "is_active": [1, 1, 1, 0]
+    }
+  },
+  {
+    "table": "dessert_recipes",
+    "database": "cake_shop_db",
+    "count": 10,
+    "truncate": true,
+    "mapping": {
+      "dessert_id": "random_int(1, 10)",
+      "ingredient_id": "random_int(1, 50)",
+      "quantity": "concat(random_int(1, 1000), '.', random_int(0, 9))"
+    }
+  },
+  {
+    "table": "dessert_recipes",
+    "database": "cake_shop_db",
+    "count": 10,
+    "truncate": false,
+    "mapping": {
+      "dessert_id": "random_int(11, 20)",
+      "ingredient_id": "random_int(1, 50)",
+      "quantity": "concat(random_int(1, 1000), '.', random_int(0, 9))"
+    }
+  },
+  {
+    "table": "dessert_recipes",
+    "database": "cake_shop_db",
+    "count": 10,
+    "truncate": false,
+    "mapping": {
+      "dessert_id": "random_int(21, 30)",
+      "ingredient_id": "random_int(1, 50)",
+      "quantity": "concat(random_int(1, 1000), '.', random_int(0, 9))"
+    }
+  },
+  {
+    "table": "suppliers",
+    "database": "cake_shop_db",
+    "count": 20,
+    "truncate": true,
+    "mapping": {
+      "name": "concat('供应商', pystr(2,4), sequence(1))",
+      "contact_person": "name",
+      "phone": "phone_number",
+      "email": "email",
+      "address": "address",
+      "is_active": [1, 1, 1, 0]
+    }
+  },
+  {
+    "table": "inventory",
+    "database": "cake_shop_db",
+    "count": 50,
+    "truncate": true,
+    "mapping": {
+      "ingredient_id": "sequence(1)",
+      "quantity": "random_int(0, 1000)",
+      "unit_cost": "concat(random_int(1, 500), '.', random_int(0, 99))"
+    }
+  },
+  {
+    "table": "purchase_orders",
+    "database": "cake_shop_db",
+    "count": 30,
+    "truncate": true,
+    "mapping": {
+      "order_no": "concat('PO', pystr(8,8), sequence(1))",
+      "supplier_id": "random_int(1, 20)",
+      "order_date": "concat('2024-', random_int(1, 12), '-', random_int(1, 28))",
+      "total_amount": "concat(random_int(100, 10000), '.', random_int(0, 99))",
+      "status": [1, 2, 2, 3, 4],
+      "remark": "pystr(5, 20)"
+    }
+  },
+  {
+    "table": "purchase_items",
+    "database": "cake_shop_db",
+    "count": 100,
+    "truncate": true,
+    "mapping": {
+      "purchase_order_id": "random_int(1, 30)",
+      "ingredient_id": "random_int(1, 50)",
+      "quantity": "concat(random_int(1, 100), '.', random_int(0, 9))",
+      "unit_price": "concat(random_int(1, 200), '.', random_int(0, 99))",
+      "subtotal": "concat(random_int(10, 5000), '.', random_int(0, 99))"
+    }
+  },
+  {
+    "table": "members",
+    "database": "cake_shop_db",
+    "count": 100,
+    "truncate": true,
+    "mapping": {
+      "member_no": "concat('M', pystr(8,8), sequence(1))",
+      "name": "name",
+      "phone": "concat('13', pystr(2,2), sequence(1))",
+      "level_id": "random_int(1, 4)",
+      "total_points": "random_int(0, 10000)",
+      "available_points": "random_int(0, 5000)",
+      "total_consumption": "concat(random_int(0, 50000), '.', random_int(0, 99))",
+      "gender": [1, 2],
+      "is_active": [1, 1, 0]
+    }
+  },
+  {
+    "table": "employees",
+    "database": "cake_shop_db",
+    "count": 15,
+    "truncate": true,
+    "mapping": {
+      "employee_no": "concat('EMP', pystr(3,3), sequence(1))",
+      "name": "name",
+      "phone": "phone_number",
+      "position_id": "random_int(1, 5)",
+      "id_card": "concat('身份证', pystr(8,12))",
+      "gender": [1, 2],
+      "hire_date": "concat('2024-', random_int(1, 12), '-', random_int(1, 28))",
+      "status": [1, 1, 2, 3],
+      "address": "address"
+    }
+  },
+  {
+    "table": "schedules",
+    "database": "cake_shop_db",
+    "count": 100,
+    "truncate": true,
+    "mapping": {
+      "employee_id": "random_int(1, 15)",
+      "schedule_date": "concat('2024-', random_int(1, 12), '-', random_int(1, 28))",
+      "shift_type": [1, 2, 3],
+      "start_time": "concat('0', random_int(6, 9), ':00:00')",
+      "end_time": "concat(random_int(17, 22), ':00:00')",
+      "status": [1, 1, 2, 3],
+      "remark": "pystr(5, 15)"
+    }
+  },
+  {
+    "table": "orders",
+    "database": "cake_shop_db",
+    "count": 200,
+    "truncate": true,
+    "mapping": {
+      "order_no": "concat('ORD', pystr(8,8), sequence(1))",
+      "order_type": [1, 2, 3],
+      "total_amount": "concat(random_int(20, 500), '.', random_int(0, 99))",
+      "discount_amount": "concat(random_int(0, 50), '.', random_int(0, 99))",
+      "actual_amount": "concat(random_int(20, 500), '.', random_int(0, 99))",
+      "status": [1, 2, 3, 4, 5],
+      "remark": "pystr(5, 20)"
+    }
+  },
+  {
+    "table": "order_items",
+    "database": "cake_shop_db",
+    "count": 400,
+    "truncate": true,
+    "mapping": {
+      "order_id": "random_int(1, 200)",
+      "dessert_id": "random_int(1, 30)",
+      "dessert_name": "concat('甜品', pystr(2,4))",
+      "quantity": "random_int(1, 10)",
+      "unit_price": "concat(random_int(10, 200), '.', random_int(0, 99))",
+      "subtotal": "concat(random_int(10, 1000), '.', random_int(0, 99))"
+    }
+  },
+  {
+    "table": "payments",
+    "database": "cake_shop_db",
+    "count": 200,
+    "truncate": true,
+    "mapping": {
+      "order_id": "sequence(1)",
+      "payment_method": [1, 2, 2, 3, 4],
+      "amount": "concat(random_int(20, 500), '.', random_int(0, 99))",
+      "transaction_no": "concat('TXN', uuid4())",
+      "status": [1, 2, 2, 3]
+    }
+  },
+  {
+    "table": "member_points",
+    "database": "cake_shop_db",
+    "count": 200,
+    "truncate": true,
+    "mapping": {
+      "member_id": "random_int(1, 100)",
+      "change_type": [1, 2, 3, 4],
+      "points": "random_int(-100, 500)",
+      "before_points": "random_int(0, 5000)",
+      "after_points": "random_int(0, 5000)",
+      "reference_type": "pystr(5, 10)",
+      "reference_id": "random_int(1, 1000)",
+      "remark": "pystr(5, 20)"
+    }
+  },
+  {
+    "table": "attendances",
+    "database": "cake_shop_db",
+    "count": 100,
+    "truncate": true,
+    "mapping": {
+      "employee_id": "random_int(1, 15)",
+      "work_hours": "concat(random_int(6, 12), '.', random_int(0, 9))",
+      "status": [1, 1, 2, 3, 5],
+      "remark": "pystr(5, 15)"
+    }
+  }
+]
