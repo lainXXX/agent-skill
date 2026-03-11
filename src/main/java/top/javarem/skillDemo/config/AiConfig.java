@@ -17,7 +17,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import top.javarem.skillDemo.advisor.MessageFormatAdvisor;
 import top.javarem.skillDemo.advisor.SkillActivationAdvisor;
-import top.javarem.skillDemo.service.SkillActivationService;
 
 @Configuration
 public class AiConfig {
@@ -26,20 +25,21 @@ public class AiConfig {
      * OpenAI ChatClient
      */
     @Bean
-    public ChatClient openAiChatClient(OpenAiChatModel openAiChatModel, VectorStore vectorStore, ChatMemory chatMemory) {
+    public ChatClient openAiChatClient(OpenAiChatModel openAiChatModel,
+                                       ChatMemory chatMemory,
+                                       SkillActivationAdvisor skillActivationAdvisor, // 注入
+                                       MessageFormatAdvisor messageFormatAdvisor) {    // 注入
         return ChatClient.builder(openAiChatModel)
                 .defaultSystem("你是一个来自 OpenAI 的助手")
-                // 添加日志 advisor 打印发送到 AI 的 prompt
                 .defaultAdvisors(
-                        // 1. 先拉历史记录
+                        // 1. 打印最原始的请求
+                        new SimpleLoggerAdvisor(),
+                        // 2. 拉取历史记忆
                         MessageChatMemoryAdvisor.builder(chatMemory).build(),
-                        // 2. 再根据上下文匹配技能（它可能会产生新的 System 信息）
-                        new SkillActivationAdvisor(vectorStore),
-                        // 3. 【核心】最后执行重排逻辑，把所有的 System 挪到第 0 位
-                        // new MessageFormatAdvisor(),  // TODO: 暂时禁用排查问题
-                        // 4. 打印最终发给 AI 的样子（用于验证）
-                        new SimpleLoggerAdvisor()
-
+                        // 3. 匹配技能
+                        skillActivationAdvisor,
+                        // 4. 重排消息格式并修正角色顺序
+                        messageFormatAdvisor
                 )
                 .build();
     }

@@ -1,5 +1,6 @@
 package top.javarem.skillDemo.advisor;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.*;
@@ -19,44 +20,50 @@ import java.util.stream.Collectors;
  * 专门修复 MiniMax/智谱等模型的消息顺序问题
  */
 @Component
+@Slf4j
 public class MessageFormatAdvisor implements CallAdvisor, StreamAdvisor {
 
     @Override
     public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
+        log.info("🚀 [MessageFormatAdvisor] 正在优化消息顺序...");
         return chain.nextCall(fixOrder(request));
     }
 
     @Override
     public Flux<ChatClientResponse> adviseStream(ChatClientRequest request, StreamAdvisorChain chain) {
+        log.info("🚀 [MessageFormatAdvisor] 正在优化流式消息顺序...");
         return chain.nextStream(fixOrder(request));
     }
 
     private ChatClientRequest fixOrder(ChatClientRequest request) {
-        List<Message> messages = new ArrayList<>(request.prompt().getInstructions());
+        List<Message> originalMessages = new ArrayList<>(request.prompt().getInstructions());
 
-        // 1. 提取所有系统消息的内容
-        String systemContent = messages.stream()
+        // 1. 提取所有 System 内容
+        String combinedSystemText = originalMessages.stream()
                 .filter(m -> m.getMessageType() == MessageType.SYSTEM)
                 .map(Message::getText)
                 .collect(Collectors.joining("\n\n"));
 
-        // 2. 移除所有位置的系统消息
-        messages.removeIf(m -> m.getMessageType() == MessageType.SYSTEM);
+        // 2. 过滤掉所有 System 消息
+        List<Message> nonSystemMessages = originalMessages.stream()
+                .filter(m -> m.getMessageType() != MessageType.SYSTEM)
+                .collect(Collectors.toCollection(ArrayList::new));
 
-        // 3. 将唯一的系统消息插入到第一位 (Index 0)
-        if (!systemContent.isBlank()) {
-            messages.add(0, new SystemMessage(systemContent));
+        // 3. 构建新列表
+        List<Message> finalMessages = new ArrayList<>();
+        if (!combinedSystemText.isBlank()) {
+            // 方案：将系统指令合并到列表的第一条 User 消息中（MiniMax 最喜欢的格式）
+            // 如果你非要用 System 角色，就把下面改回 finalMessages.add(new SystemMessage(...))
+            log.info("检测到系统指令，正在将其合并到消息首位");
+            finalMessages.add(new SystemMessage(combinedSystemText));
         }
+        finalMessages.addAll(nonSystemMessages);
 
         return request.mutate()
-                .prompt(new Prompt(messages, request.prompt().getOptions()))
+                .prompt(new Prompt(finalMessages, request.prompt().getOptions()))
                 .build();
     }
 
     @Override public String getName() { return "MessageFormatAdvisor"; }
-    
-    @Override public int getOrder() { 
-        // 必须是最高数值，确保它在最后运行，修正之前所有顾问产生的乱序
-        return Ordered.LOWEST_PRECEDENCE; 
-    }
+    @Override public int getOrder() { return 10000; }
 }

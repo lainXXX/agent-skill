@@ -12,19 +12,14 @@ import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.Ordered;
-import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
-import top.javarem.skillDemo.service.SkillActivationService;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -71,7 +66,7 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
         // 是否跳过技能匹配
         Boolean skip = (Boolean) request.context().getOrDefault("is_skip_skill", false);
         if (skip) return request;
-        log.info("Matching skills for user prompt: {}", request.prompt().getUserMessage().getText());
+
         Prompt prompt = request.prompt();
         String userPrompt = prompt.getUserMessage().getText();
 
@@ -94,9 +89,11 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
                 请优先根据上述技能列表的信息来回答用户的问题。
                 """.formatted(currentSystemPrompt, relevantSkillsJson);
 
-        // 4. 使用 Prompt 类的内置方法生成新的 Prompt
-        Prompt augmentedPrompt = prompt.augmentSystemMessage(newSystemPrompt);
-
+        // 4. 手动构造新的 Prompt
+        List<Message> messages = prompt.getInstructions();
+        messages.removeIf(m -> m.getMessageType() == MessageType.SYSTEM);
+        messages.add(0, new SystemMessage(newSystemPrompt));
+        Prompt augmentedPrompt = new Prompt(messages, prompt.getOptions());
         // 5. 使用 mutate 构建并返回新的请求对象
         return request.mutate()
                 .prompt(augmentedPrompt)
@@ -107,7 +104,7 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
 
     @Override
     public int getOrder() {
-        return Ordered.LOWEST_PRECEDENCE;
+        return 1000;
     }
 
     /**
@@ -131,9 +128,9 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
             return "[]";
         }
 
-        List<SkillActivationService.SkillCandidate> candidates = results.stream()
+        List<SkillCandidate> candidates = results.stream()
                 .filter(doc -> doc.getMetadata().containsKey("skillName"))
-                .map(doc -> new SkillActivationService.SkillCandidate(
+                .map(doc -> new SkillCandidate(
                         (String) doc.getMetadata().get("skillName"),
                         doc.getText(),
                         (String) doc.getMetadata().get("filePath"),
@@ -141,8 +138,8 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
                 ))
                 .collect(Collectors.toList());
         // 在业务逻辑中转换
-        List<SkillActivationService.SkillCandidate> contextList = candidates.stream()
-                .map(c -> new SkillActivationService.SkillCandidate(c.skillName(), c.description(), c.filePath(), c.score()))
+        List<SkillCandidate> contextList = candidates.stream()
+                .map(c -> new SkillCandidate(c.skillName(), c.description(), c.filePath(), c.score()))
                 .toList();
 
         ObjectMapper objectMapper = new ObjectMapper();

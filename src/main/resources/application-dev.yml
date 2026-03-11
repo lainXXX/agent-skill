@@ -25,7 +25,10 @@ spring:
       connection-timeout: 30000
   ai:
     chat:
+      # 禁用 Spring AI 的 ChatClient 自动配置，使用我们自定义的
       client:
+        auto-configuration:
+          enabled: false
         observations:
           log-prompt: true
           log-completion: true
@@ -65,6 +68,8 @@ logging:
     org.springframework.ai.openai.api: DEBUG
     # 开启后打印 LLM 完整请求/响应
     top.javarem.skillDemo.service.SkillActivationService: TRACE
+    # SkillActivationAdvisor 日志
+    top.javarem.skillDemo.advisor: DEBUG
 
 # Skill 配置
 skill:
