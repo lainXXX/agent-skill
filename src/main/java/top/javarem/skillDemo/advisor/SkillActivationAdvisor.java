@@ -84,7 +84,7 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
         String newSystemPrompt = """
                 %s
                 ---
-                【上下文增强】以下是根据用户问题筛选出的候选技能列表（JSON格式）：
+                【上下文增强】以下是根据用户问题智能检索出的候选技能列表（JSON格式）：
                 %s
                 请优先根据上述技能列表的信息来回答用户的问题。
                 """.formatted(currentSystemPrompt, relevantSkillsJson);

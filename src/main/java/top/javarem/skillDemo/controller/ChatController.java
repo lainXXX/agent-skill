@@ -7,6 +7,7 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import top.javarem.skillDemo.config.tool.ToolRegistry;
 import top.javarem.skillDemo.config.tool.ToolsManager;
 
 import java.util.HashMap;
@@ -26,17 +27,21 @@ public class ChatController {
     @Resource
     private ChatClient openAiChatClient;
 
+//    @Resource
+//    private ToolsManager toolsManager;
+
     @Resource
-    private ToolsManager toolsManager;
+    private ToolRegistry registry;
 
     @PostMapping("/user/input")
     public String chat(String question, String sessionId) {
 
         try {
-            List<String> allToolNames = toolsManager.getAllToolNames();
+//            List<String> allToolNames = toolsManager.getAllToolNames();
+            String[] allToolNames = registry.getAllNames();
             String response = openAiChatClient.prompt()
                     .user(question)
-                    .toolNames(allToolNames.toArray(new String[0]))
+                    .toolNames(allToolNames)
                     // 传递参数给已有的 advisors（不会覆盖 AiConfig 中的配置）
                     .advisors(spec -> spec
                             .param(ChatMemory.CONVERSATION_ID, sessionId)

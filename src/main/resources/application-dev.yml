@@ -56,7 +56,10 @@ spring:
       api-key: eba47b795b6a4b828eb81df14e09500a.50FgIRxjwMFZQALh
       options:
         model: embedding-3
-
+    tool:
+      search:
+        api-key: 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
+        max-results: 5
 
 logging:
   level:

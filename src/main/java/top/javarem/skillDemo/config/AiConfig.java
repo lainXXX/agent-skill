@@ -18,6 +18,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import top.javarem.skillDemo.advisor.MessageFormatAdvisor;
 import top.javarem.skillDemo.advisor.SkillActivationAdvisor;
 
+import java.util.Map;
+
 @Configuration
 public class AiConfig {
 
@@ -31,9 +33,11 @@ public class AiConfig {
                                        MessageFormatAdvisor messageFormatAdvisor) {    // 注入
         return ChatClient.builder(openAiChatModel)
                 .defaultSystem("你是一个来自 OpenAI 的助手")
+                // 🚀 设置默认工具上下文，防止工具因缺少上下文而崩溃
+                .defaultToolContext(Map.of("debug", true))
                 .defaultAdvisors(
                         // 1. 打印最原始的请求
-                        new SimpleLoggerAdvisor(),
+//                        new SimpleLoggerAdvisor(),
                         // 2. 拉取历史记忆
                         MessageChatMemoryAdvisor.builder(chatMemory).build(),
                         // 3. 匹配技能
