@@ -30,9 +30,9 @@ public class AskUserToolConfig implements AgentTool{
      * @param question 要向用户提出的问题
      * @return 用户的回答
      */
-    @Tool(description = "向人类用户提问。当信息不足、需要确认高风险操作、或需要用户提供密码/验证码时调用此工具。调用后 Agent 会暂停等待用户回答。", returnDirect = true)
+    @Tool(description = "向用户提问。适用：信息不足/高风险确认/需要密码。调用后暂停等待回答", returnDirect = true)
     public String askUser(
-            @ToolParam(description = "你想向用户提出的具体问题或需要确认的事项。请清晰描述需要用户提供什么信息") String question) {
+            @ToolParam(description = "问题或确认事项。请清晰描述需要用户提供什么") String question) {
 
         // 1. 归一化输入
         String normalizedQuestion = question.replaceAll("`", "").trim();

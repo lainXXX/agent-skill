@@ -66,13 +66,13 @@ logging:
     org.springframework.web.client.RestClient: DEBUG
 
     # 开启 Spring AI 核心包的调试日志
-    org.springframework.ai: DEBUG
+#    org.springframework.ai: DEBUG
     # 开启底层模型客户端（如 OpenAI）的调试日志
-    org.springframework.ai.openai.api: DEBUG
+#    org.springframework.ai.openai.api: DEBUG
     # 开启后打印 LLM 完整请求/响应
-    top.javarem.skillDemo.service.SkillActivationService: TRACE
+#    top.javarem.skillDemo.service.SkillActivationService: TRACE
     # SkillActivationAdvisor 日志
-    top.javarem.skillDemo.advisor: DEBUG
+#    top.javarem.skillDemo.advisor: DEBUG
 
 # Skill 配置
 skill:

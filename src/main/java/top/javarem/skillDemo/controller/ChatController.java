@@ -7,12 +7,7 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import top.javarem.skillDemo.config.tool.ToolRegistry;
 import top.javarem.skillDemo.config.tool.ToolsManager;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * @Author: rem
@@ -27,18 +22,14 @@ public class ChatController {
     @Resource
     private ChatClient openAiChatClient;
 
-//    @Resource
-//    private ToolsManager toolsManager;
-
     @Resource
-    private ToolRegistry registry;
+    private ToolsManager toolsManager;
 
     @PostMapping("/user/input")
     public String chat(String question, String sessionId) {
 
         try {
-//            List<String> allToolNames = toolsManager.getAllToolNames();
-            String[] allToolNames = registry.getAllNames();
+            String[] allToolNames = toolsManager.getAllToolNames().toArray(new String[0]);
             String response = openAiChatClient.prompt()
                     .user(question)
                     .toolNames(allToolNames)
