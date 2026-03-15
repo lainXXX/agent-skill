@@ -29,5 +29,5 @@ public class SkillMetadata {
     /**
      * 技能文件路径
      */
-    private String filePath;
+    private String path;
 }

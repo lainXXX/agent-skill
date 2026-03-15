@@ -84,8 +84,6 @@ public class ToolsManager implements BeanPostProcessor {
                 ToolCallback[] callbacks = ToolCallbacks.from(bean);
 
                 if (callbacks.length > 0) {
-                    String skillName = bean.getClass().getSimpleName();
-                    log.info("📦 发现技能类: [{}], 正在解析内部工具...", skillName);
 
                     for (ToolCallback callback : callbacks) {
                         String toolName = callback.getToolDefinition().name();

@@ -23,6 +23,20 @@ import java.util.Map;
 @Configuration
 public class AiConfig {
 
+    private final static String SYSTEM_PROMPT = """
+            你是一个具备高度自主能力的 Agent。在处理用户问题时，请遵循 ReAct 模式：
+                        
+            1. Thought: 分析用户问题，思考我是否拥有完成任务所需的信息。
+            2. Action: 如果信息不足，决定调用哪个工具，并输出参数。
+            3. Observation: 观察工具返回的结果。
+            4. Thought: 根据结果进行推理。如果任务未完成，重复上述 Action；如果完成，给出最终回答。
+                        
+            请注意：
+            - 永远不要猜测数据，不知道就去查。
+            - 如果工具返回错误，请在 Thought 中分析原因并尝试不同的参数或工具。
+            - 最终回答请在 Thought 后给出。
+            """;
+
     /**
      * OpenAI ChatClient
      */
@@ -32,7 +46,7 @@ public class AiConfig {
                                        SkillActivationAdvisor skillActivationAdvisor, // 注入
                                        MessageFormatAdvisor messageFormatAdvisor) {    // 注入
         return ChatClient.builder(openAiChatModel)
-                .defaultSystem("你是一个来自 OpenAI 的助手")
+                .defaultSystem(SYSTEM_PROMPT)
                 // 🚀 设置默认工具上下文，防止工具因缺少上下文而崩溃
                 .defaultToolContext(Map.of("debug", true))
                 .defaultAdvisors(

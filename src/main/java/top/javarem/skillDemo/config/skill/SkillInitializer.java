@@ -74,6 +74,15 @@ public class SkillInitializer {
             // 1. 加载数据库全量快照
             Map<String, SkillSnapshot> dbSnapshot = loadAllDbSkills();
 
+            // 获取当前操作系统的用户家目录 (等价于 ~)
+            // 例如在 Mac 上是 "/Users/yourname"，在 Windows 上是 "C:\Users\yourname"
+            String userHome = System.getProperty("user.home");
+
+            // 拼接绝对路径模式，必须加上 "file:" 前缀，告诉 Spring 去物理硬盘找
+            // 这里使用 **/*.md 表示递归扫描 skills 目录下所有的 .md 文件
+            String skillPathPattern = "file:" + userHome + "/.claude/skills/**/SKILL.md";
+
+            // 3. 执行扫描
             Resource[] resources = resourcePatternResolver.getResources(skillPathPattern);
             log.info("技能发现开始: 本地 {} 个文件 vs 数据库 {} 条记录",
                     resources.length, dbSnapshot.size());
@@ -92,7 +101,7 @@ public class SkillInitializer {
 
                 String name = localMeta.getName();
                 String sHash = getSemanticHash(localMeta.getDescription());
-                String mHash = getMetadataHash(name, localMeta.getFilePath());
+                String mHash = getMetadataHash(name, localMeta.getPath());
 
                 if (dbSnapshot.containsKey(name)) {
                     SkillSnapshot dbInfo = dbSnapshot.remove(name); // 标记已处理
@@ -108,7 +117,7 @@ public class SkillInitializer {
                         log.info("【更新路径】技能 [{}]", name);
                         toUpdateMetadata.add(Map.of(
                                 "docId", dbInfo.docId(),
-                                "filePath", localMeta.getFilePath().replace("\\", "/"),
+                                "path", localMeta.getPath().replace("\\", "/"),
                                 "mHash", mHash
                         ));
                         stats[2]++;
@@ -180,7 +189,7 @@ public class SkillInitializer {
                 for (var update : toUpdateMetadata) {
                     updateMetadataOnly(
                             (String) update.get("docId"),
-                            (String) update.get("filePath"),
+                            (String) update.get("path"),
                             (String) update.get("mHash")
                     );
                 }
@@ -214,7 +223,7 @@ public class SkillInitializer {
                     metadata.getDescription(),
                     Map.of(
                             "skillName", metadata.getName(),
-                            "filePath", metadata.getFilePath().replace("\\", "/"), // 标准化路径
+                            "path", metadata.getPath().replace("\\", "/"), // 标准化路径
                             "semanticHash", sHash,
                             "metadataHash", mHash,
                             "type", "skill"
@@ -227,16 +236,16 @@ public class SkillInitializer {
     /**
      * 更新元数据（仅更新路径等元信息，零 token 消耗）
      * @param docId 文档 ID
-     * @param filePath 文件路径
+     * @param path 文件路径
      * @param mHash 元数据哈希
      */
-    private void updateMetadataOnly(String docId, String filePath, String mHash) {
+    private void updateMetadataOnly(String docId, String path, String mHash) {
         // 使用 PostgreSQL 的 JSONB 拼接操作符 ||
         String sql = "UPDATE vector_store SET metadata = metadata || ?::jsonb WHERE id = ?::uuid";
 
         try {
             Map<String, Object> updates = Map.of(
-                    "filePath", filePath,
+                    "path", path    ,
                     "metadataHash", mHash
             );
             String json = objectMapper.writeValueAsString(updates);
@@ -261,11 +270,11 @@ public class SkillInitializer {
     /**
      * 获取元数据哈希
      * @param skillName 技能名称
-     * @param filePath 文件路径
+     * @param path 文件路径
      * @return 元数据哈希值
      */
-    private String getMetadataHash(String skillName, String filePath) {
-        String combined = skillName + "|" + filePath.replace("\\", "/");
+    private String getMetadataHash(String skillName, String path) {
+        String combined = skillName + "|" + path.replace("\\", "/");
         return DigestUtils.md5DigestAsHex(combined.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -295,13 +304,12 @@ public class SkillInitializer {
                 return null;
             }
 
-            String filePath = resource.getURL().getPath();
-            filePath = standardizePath(resource);
+            String path = standardizePath(resource);
 
             return SkillMetadata.builder()
                     .name(data.get("name"))
                     .description(data.get("description"))
-                    .filePath(filePath)
+                    .path(path)
                     .build();
 
         } catch (Exception e) {
@@ -336,25 +344,21 @@ public class SkillInitializer {
      */
     private String standardizePath(Resource resource) {
         try {
-            // 1. 获取原始路径字符串
-            // 如果是文件系统资源，获取绝对路径；如果是类路径资源，获取其描述
-            String path = resource.getURI().toString();
+            // 1. 获取物理绝对路径并替换反斜杠
+            String path = resource.getFile().getAbsolutePath().replace("\\", "/");
 
-            // 2. 统一处理：将所有反斜杠 \ 转换为正斜杠 /
-            path = path.replace("\\", "/");
+            // 2. 获取用户家目录并替换反斜杠
+            String userHome = System.getProperty("user.home").replace("\\", "/");
 
-            // 3. 去掉前缀（可选，但推荐）
-            // 例如：将 "file:/D:/project/skills/tdd/SKILL.md"
-            // 简化为 "skills/tdd/SKILL.md"
-            String rootIndicator = "/skills/"; // 你的技能根目录标识
-            int index = path.indexOf(rootIndicator);
-            if (index != -1) {
-                return path.substring(index + 1); // 结果：skills/tdd/SKILL.md
+            // 3. 将物理的家目录前缀替换为统一的波浪号 ~
+            if (path.startsWith(userHome)) {
+                return "~" + path.substring(userHome.length());
+                // 结果：~/.claude/skills/tdd/SKILL.md
             }
 
             return path;
         } catch (IOException e) {
-            return resource.getFilename(); // 保底方案
+            return resource.getFilename();
         }
     }
 
@@ -389,7 +393,7 @@ public class SkillInitializer {
                metadata->>'skillName' as name, 
                metadata->>'semanticHash' as s_hash, 
                metadata->>'metadataHash' as m_hash,
-               metadata->>'filePath' as path
+               metadata->>'path' as path
         FROM vector_store 
         WHERE metadata->>'type' = 'skill'
         """;
@@ -416,12 +420,12 @@ public class SkillInitializer {
      * @param docId 数据库里的主键 UUID
      * @param semanticHash 语义指纹 (sHash)
      * @param metadataHash 元数据指纹 (mHash)
-     * @param filePath 文件路径
+     * @param path 文件路径
      */
     public record SkillSnapshot(
             String docId,
             String semanticHash,
             String metadataHash,
-            String filePath
+            String path
     ) {}
 }

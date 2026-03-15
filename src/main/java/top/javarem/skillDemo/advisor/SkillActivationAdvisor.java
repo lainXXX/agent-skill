@@ -70,24 +70,35 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
         Prompt prompt = request.prompt();
         String userPrompt = prompt.getUserMessage().getText();
 
-        // 1. 语义匹配：找出相关的技能 JSON
-        String relevantSkillsJson = matchRelevantSkills(userPrompt);
+        // 1. 语义匹配：找出相关的技能
+        String formattedSkills = matchRelevantSkills(userPrompt);
 
         // 2. 如果没匹配到，原样返回，不增加额外 Token 消耗
-        if (relevantSkillsJson == null || "[]".equals(relevantSkillsJson)) {
+        if (formattedSkills == null || "".equals(formattedSkills)) {
             return request;
         }
-
-        // 3. 增强系统提示词 (System Message)
-        // 注意：prompt.getSystemMessage().getText() 拿到了当前已有的系统指令
+        // 获取当前系统提示词
         String currentSystemPrompt = prompt.getSystemMessage().getText();
+        // 3. 构建带有明确 XML 标签边界的系统指令
+        // 这里模拟了你提供的 Claude Code 风格，并结合了项目上下文
         String newSystemPrompt = """
                 %s
-                ---
-                【上下文增强】以下是根据用户问题智能检索出的候选技能列表（JSON格式）：
+                
+                <available_skills>
+                
+                Your personal library of proven techniques, patterns, and tools is at `~/.claude/skills/`.
+                              
+                Browse categories: `ls ~/.claude/skills/`
+                Search: `grep -r "keyword" ~/.claude/skills/ --include="SKILL.md"`
+                READ: Use `read` tool with `filePath="~/.claude/skills/<skillName>/SKILL.md"`.
+                
+                <skill_descriptions>
                 %s
-                请优先根据上述技能列表的信息来回答用户的问题。
-                """.formatted(currentSystemPrompt, relevantSkillsJson);
+                </skill_descriptions>
+                </available_skills>
+                
+                请在回复或执行任务时，优先参考并应用上述技能列表中的规范和建议。
+                """.formatted(currentSystemPrompt, formattedSkills);
 
         // 4. 手动构造新的 Prompt
         List<Message> messages = prompt.getInstructions();
@@ -108,8 +119,8 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
     }
 
     /**
-     * 匹配用户意向Skill列表
-     *
+     * 匹配用户意向Skills
+     * 匹配并格式化为 "- skill: xxx\n  description: xxx" 风格的字符串
      * @param userInput  用户输入
      * @return 匹配的 Skill 信息（如果存在）
      */
@@ -125,31 +136,26 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
         List<Document> results = vectorStore.similaritySearch(searchRequest);
 
         if (results.isEmpty()) {
-            return "[]";
+            return "";
         }
 
-        List<SkillCandidate> candidates = results.stream()
-                .filter(doc -> doc.getMetadata().containsKey("skillName"))
-                .map(doc -> new SkillCandidate(
-                        (String) doc.getMetadata().get("skillName"),
-                        doc.getText(),
-                        (String) doc.getMetadata().get("filePath"),
-                        doc.getScore()
-                ))
-                .collect(Collectors.toList());
-        // 在业务逻辑中转换
-        List<SkillCandidate> contextList = candidates.stream()
-                .map(c -> new SkillCandidate(c.skillName(), c.description(), c.filePath(), c.score()))
-                .toList();
+        // 使用 StringBuilder 拼接成类似 yaml list 的文本结构
+        StringBuilder sb = new StringBuilder();
+        for (Document doc : results) {
+            if (doc.getMetadata().containsKey("skillName")) {
+                String skillName = (String) doc.getMetadata().get("skillName");
+                // 清理描述文本中的换行，保持格式整洁
+                String description = doc.getText().replace("\n", " ").trim();
 
-        ObjectMapper objectMapper = new ObjectMapper();
-        String candidatesJson = "";
-        try {
-            candidatesJson = objectMapper.writeValueAsString(contextList);
-        } catch (JsonProcessingException e) {
-            candidatesJson = "[]"; // 异常处理
+                // 【核心修改点】按照你提供的结构拼装
+                sb.append("- skill: ").append(skillName).append("\n")
+                        .append("  description: ").append(description).append("\n")
+                        .append("  path: ").append(doc.getMetadata().get("path")).append("\n\n")
+                ;
+            }
         }
-        return candidatesJson;
+
+        return sb.toString().trim();
     }
 
     /**

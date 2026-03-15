@@ -4,72 +4,165 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
+import top.javarem.skillDemo.model.Option;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.util.concurrent.TimeUnit;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 向用户提问工具
  * 按照 Spring AI Tool 开发规范实现
+ * 支持多问题结构化提问，包含选项单选/多选
  */
 @Component
 @Slf4j
-public class AskUserToolConfig implements AgentTool{
+public class AskUserToolConfig implements AgentTool {
 
     /**
      * 等待用户输入超时时间（秒）
      */
-    private static final int INPUT_TIMEOUT_SECONDS = 60;
+    private static final int INPUT_TIMEOUT_SECONDS = 600;
 
     /**
-     * 向用户提问
+     * 共享的 Scanner 实例，避免重复关闭 System.in
+     */
+    private static final java.util.Scanner SCANNER = new java.util.Scanner(System.in);
+
+    /**
+     * 向用户提问（支持多问题结构化提问）
      *
-     * @param question 要向用户提出的问题
+     * @param questions 问题数组，支持多个问题
      * @return 用户的回答
      */
-    @Tool(description = "向用户提问。适用：信息不足/高风险确认/需要密码。调用后暂停等待回答", returnDirect = true)
+    @Tool(description = "向用户提问。适用：信息不足/高风险确认/需要选择。调用后暂停等待用户选择")
     public String askUser(
-            @ToolParam(description = "问题或确认事项。请清晰描述需要用户提供什么") String question) {
+            @ToolParam(description = "问题数组，支持多个问题。每个问题包含: header(分类标签), question(问题文本), options(选项列表), multiSelect(是否多选)")
+            List<Question> questions) {
 
         // 1. 归一化输入
-        String normalizedQuestion = question.replaceAll("`", "").trim();
-
-        if (normalizedQuestion.isBlank()) {
-            return "问题不能为空，请提供有效的问题内容。";
+        if (questions == null || questions.isEmpty()) {
+            return "问题数组不能为空，请提供有效的问题内容。";
         }
 
-        // 2. 打印提示信息
-        printQuestion(normalizedQuestion);
+        StringBuilder resultBuilder = new StringBuilder();
 
-        // 3. 尝试获取用户输入
-        String answer = readUserInput();
+        // 2. 渐进式提问：逐个处理问题
+        for (int i = 0; i < questions.size(); i++) {
+            Question q = questions.get(i);
+            String answer = processQuestion(q, i + 1, questions.size());
 
-        if (answer == null || answer.isBlank()) {
-            return "⏱️ 等待用户输入超时或未收到有效回答。\n" +
-                    "请确保在交互式终端中运行，或在 " + INPUT_TIMEOUT_SECONDS + " 秒内输入答案。";
+            resultBuilder.append(answer);
+
+            // 如果不是最后一个问题，添加分隔符
+            if (i < questions.size() - 1) {
+                resultBuilder.append("\n\n---\n\n");
+            }
         }
 
-        // 4. 返回用户回答
-        return "📝 用户的回答：\n" + answer;
+        return resultBuilder.toString();
     }
 
     /**
-     * 打印问题提示
+     * 处理单个问题
      */
-    private void printQuestion(String question) {
+    private String processQuestion(Question question, int current, int total) {
+        // 打印问题 UI
+        printQuestionUI(question, current, total);
+
+        // 获取用户输入
+        String answer = readUserInput();
+
+        if (answer == null || answer.isBlank()) {
+            return String.format("⏱️ 问题 [%d/%d] 等待用户输入超时或未收到有效回答。", current, total);
+        }
+
+        // 验证并处理答案
+        return validateAndFormatAnswer(question, answer, current);
+    }
+
+    /**
+     * 打印问题 UI
+     */
+    private void printQuestionUI(Question question, int current, int total) {
         System.out.println();
-        System.out.println("==================================================");
-        System.out.println("🔔 [Agent 中断] 大模型需要人类协助:");
-        System.out.println("==================================================");
         System.out.println();
-        System.out.println("❓ 问题: " + question);
+
+        // 进度指示
+        if (total > 1) {
+            System.out.printf("📍 进度: %d/%d\n\n", current, total);
+        }
+
+        // 分类标签
+        if (question.header() != null && !question.header().isBlank()) {
+            System.out.println("🏷️  " + question.header());
+        }
+
+        // 问题文本
+        System.out.println("❓ " + question.question());
         System.out.println();
-        System.out.println("==================================================");
-        System.out.print("👉 请输入你的回答 (按回车提交): ");
+
+        // 选项列表
+        List<Option> options = question.options();
+        if (options != null && !options.isEmpty()) {
+            System.out.println("───────────────────────────────────────────────────────");
+            for (int i = 0; i < options.size(); i++) {
+                Option opt = options.get(i);
+                System.out.printf("  [%d] %s%n", i + 1, opt.label());
+                if (opt.description() != null && !opt.description().isBlank()) {
+                    System.out.printf("      └─ %s%n", opt.description());
+                }
+            }
+            System.out.println("───────────────────────────────────────────────────────");
+            System.out.println();
+        }
+
+        // 输入提示
+        String inputHint = question.multiSelect()
+                ? "👉 请输入选项编号（单选输入数字，如：1；多选输入逗号分隔，如：1,3）："
+                : "👉 请输入选项编号（直接输入数字，如：1）：";
+        System.out.print(inputHint);
         System.out.flush();
+    }
+
+    /**
+     * 验证并格式化答案
+     */
+    private String validateAndFormatAnswer(Question question, String answer, int current) {
+        List<Option> options = question.options();
+
+        if (options == null || options.isEmpty()) {
+            return String.format("✅ [问题 %d] 用户的回答：%s", current, answer);
+        }
+
+        // 解析输入的选项编号
+        String[] parts = answer.split(",");
+        StringBuilder result = new StringBuilder();
+        boolean valid = true;
+
+        for (String part : parts) {
+            String trimmed = part.trim();
+            try {
+                int index = Integer.parseInt(trimmed);
+                if (index < 1 || index > options.size()) {
+                    valid = false;
+                    break;
+                }
+                Option selected = options.get(index - 1);
+                if (result.length() > 0) {
+                    result.append(", ");
+                }
+                result.append(selected.label());
+            } catch (NumberFormatException e) {
+                valid = false;
+                break;
+            }
+        }
+
+        if (!valid || result.length() == 0) {
+            return String.format("⚠️ [问题 %d] 输入无效，将记录原始输入：%s", current, answer);
+        }
+
+        return String.format("✅ [问题 %d] 用户的回答：%s", current, result);
     }
 
     /**
@@ -78,10 +171,17 @@ public class AskUserToolConfig implements AgentTool{
     private String readUserInput() {
         AtomicReference<String> answerRef = new AtomicReference<>();
         Thread inputReader = new Thread(() -> {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(System.in))) {
-                String line = reader.readLine();
-                answerRef.set(line);
-            } catch (IOException e) {
+            try {
+                // 使用共享的 Scanner，避免重复创建和关闭
+                synchronized (SCANNER) {
+                    if (SCANNER.hasNextLine()) {
+                        String line = SCANNER.nextLine();
+                        answerRef.set(line);
+                    }
+                }
+            } catch (IllegalStateException e) {
+                log.warn("System.in 流已关闭或不可用", e);
+            } catch (Exception e) {
                 log.warn("读取用户输入失败", e);
             }
         });
@@ -97,4 +197,12 @@ public class AskUserToolConfig implements AgentTool{
             return null;
         }
     }
+
+    // 内部记录类型：问题定义
+    private record Question(
+            String header,
+            String question,
+            List<Option> options,
+            boolean multiSelect
+    ) {}
 }

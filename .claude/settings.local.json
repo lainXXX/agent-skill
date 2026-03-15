@@ -7,7 +7,9 @@
       "Bash(D:/Develop/ai/postHub-mcp/skills-demo/mvnw:*)",
       "Bash(cat:*)",
       "Bash(mvnw compile -q)",
-      "Bash(cmd /c:*)"
+      "Bash(cmd /c:*)",
+      "Skill(agent-tool-design)",
+      "Bash(powershell:*)"
     ]
   }
 }
