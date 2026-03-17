@@ -97,7 +97,7 @@ logging:
 skill:
   discovery:
     enabled: true
-    path: classpath:/skills/**/SKILL.md
+    path: ~/.claude/skills/
   activation:
     #向量相似度阈值
     vector-threshold: 0.2
