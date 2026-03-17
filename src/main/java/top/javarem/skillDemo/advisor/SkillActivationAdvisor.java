@@ -115,7 +115,7 @@ public class SkillActivationAdvisor implements CallAdvisor, StreamAdvisor {
 
     @Override
     public int getOrder() {
-        return 1000;
+        return 3000;
     }
 
     /**

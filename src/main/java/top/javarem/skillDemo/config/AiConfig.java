@@ -8,6 +8,7 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
 import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 import org.springframework.ai.zhipuai.ZhiPuAiEmbeddingModel;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import top.javarem.skillDemo.advisor.ContextCompressionAdvisor;
 import top.javarem.skillDemo.advisor.MessageFormatAdvisor;
 import top.javarem.skillDemo.advisor.SkillActivationAdvisor;
 
@@ -22,6 +24,12 @@ import java.util.Map;
 
 @Configuration
 public class AiConfig {
+
+    //   翻译：你将长对话压缩成简洁、事实性的摘要。捕获关键决策、实体、意图和未解决事项。
+    private final String summarySystemPrompt = """
+            You compress long conversations into a concise, factual summary. 
+            Capture key decisions, entities, intents, and unresolved items.
+            """;
 
     private final static String SYSTEM_PROMPT = """
             你是一个具备高度自主能力的 Agent。在处理用户问题时，请遵循 ReAct 模式：
@@ -44,7 +52,8 @@ public class AiConfig {
     public ChatClient openAiChatClient(OpenAiChatModel openAiChatModel,
                                        ChatMemory chatMemory,
                                        SkillActivationAdvisor skillActivationAdvisor, // 注入
-                                       MessageFormatAdvisor messageFormatAdvisor) {    // 注入
+                                       MessageFormatAdvisor messageFormatAdvisor,
+                                       ContextCompressionAdvisor contextCompressionAdvisor) {    // 注入
         return ChatClient.builder(openAiChatModel)
                 .defaultSystem(SYSTEM_PROMPT)
                 // 🚀 设置默认工具上下文，防止工具因缺少上下文而崩溃
@@ -53,12 +62,19 @@ public class AiConfig {
                         // 1. 打印最原始的请求
 //                        new SimpleLoggerAdvisor(),
                         // 2. 拉取历史记忆
-                        MessageChatMemoryAdvisor.builder(chatMemory).build(),
+                        MessageChatMemoryAdvisor.builder(chatMemory).order(2000).build(),
                         // 3. 匹配技能
                         skillActivationAdvisor,
                         // 4. 重排消息格式并修正角色顺序
-                        messageFormatAdvisor
+                        messageFormatAdvisor,
+                        contextCompressionAdvisor
                 )
+                .build();
+    }
+
+    @Bean
+    public ChatClient contextCompressionClient(OpenAiChatModel openAiChatModel) {    // 注入
+        return ChatClient.builder(openAiChatModel)
                 .build();
     }
 

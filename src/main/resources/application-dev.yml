@@ -60,6 +60,25 @@ spring:
       search:
         api-key: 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
         max-results: 5
+    context:
+      compression:
+        enabled: true
+        context-window: 204800
+        threshold: 0.75
+        keepEarliest: 2                # 保留最早 N 条
+        keepRecent: 4                  # 保留最近 N 条
+
+
+# 线程池配置
+thread:
+  pool:
+    executor:
+      config:
+        core-pool-size: 20
+        max-pool-size: 50
+        keep-alive-time: 5000
+        block-queue-size: 5000
+        policy: CallerRunsPolicy
 
 logging:
   level:
