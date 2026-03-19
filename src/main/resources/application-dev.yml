@@ -13,11 +13,10 @@ spring:
   main:
     allow-bean-definition-overriding: true
   datasource:
-    driver-class-name: org.postgresql.Driver
-    username: postgres
-    password: Lain_007
-    url: jdbc:postgresql://117.72.210.49:15432/springai
-    type: com.zaxxer.hikari.HikariDataSource
+    username: root
+    password: root
+    url: jdbc:mysql://localhost:3306/rem-agent?useUnicode=true&characterEncoding=utf8&autoReconnect=true&zeroDateTimeBehavior=convertToNull&serverTimezone=Asia/Shanghai&useSSL=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 5
       minimum-idle: 2
@@ -26,7 +25,10 @@ spring:
   ai:
     chat:
       # 禁用 Spring AI 的 ChatClient 自动配置，使用我们自定义的
-      client:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: never # 自动创建表选项
         auto-configuration:
           enabled: false
         observations:
@@ -34,23 +36,39 @@ spring:
           log-completion: true
     vectorstore:
       pgvector:
-        embedding-dimension: 1024
+        embedding-dimension: 1024  # embedding 维度
         distance-type: COSINE_DISTANCE
         index-type: HNSW
+        datasource:
+          driver-class-name: org.postgresql.Driver
+          username: postgres
+          password: Lain_007
+          url: jdbc:postgresql://117.72.210.49:15432/springai
+          type: com.zaxxer.hikari.HikariDataSource
+          hikari:
+            maximum-pool-size: 5
+            minimum-idle: 2
+            idle-timeout: 30000
+            connection-timeout: 30000
     embedding:
-      # 显式指定使用智谱 embedding
-      model: zhipuai
+      # 显式指定使用 embedding
+      model: openai
     openai:
-      api-key: sk-cp-iCPIn304RzaQmSahTD9_GtaDCJVxSYyR1xKbWZrNlEdoVtoXG2cSv78AKM_Mu2E2h4l25oX-8cC11eJK3worf2qhpmykZEZwTAq4eaWZTnZqXawM1lb-9_U
+      api-key: sk-ibkhhlbmycyrbenrlcngrzixadrtqzdhmdsywrejswgdmucc
       # 注意：地址是 https://api.minimaxi.com/v1
-      base-url: https://api.minimaxi.com
+      base-url: https://api.siliconflow.cn
+      embedding:
+        enabled: true
+        options:
+          model: BAAI/bge-m3
+    minimax:
+      api-key: sk-cp-iCPIn304RzaQmSahTD9_GtaDCJVxSYyR1xKbWZrNlEdoVtoXG2cSv78AKM_Mu2E2h4l25oX-8cC11eJK3worf2qhpmykZEZwTAq4eaWZTnZqXawM1lb-9_U
       chat:
         options:
           # 使用 M2.5 系列模型
           model: MiniMax-M2.5
           # 官方建议推理模型 temperature 设为 1.0
           temperature: 1.0
-          max-tokens: 16000
     # 向量嵌入配置
     zhipuai:
       api-key: eba47b795b6a4b828eb81df14e09500a.50FgIRxjwMFZQALh
@@ -67,7 +85,10 @@ spring:
         threshold: 0.75
         keepEarliest: 2                # 保留最早 N 条
         keepRecent: 4                  # 保留最近 N 条
-
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
 
 # 线程池配置
 thread:
@@ -103,3 +124,32 @@ skill:
     vector-threshold: 0.2
     #返回 Top K
     top-k: 5
+
+# RAG 递归分块配置
+rag:
+  chunking:
+    # 自定义分隔符（按优先级排序）
+    separators:
+      - "\n\n"
+      - "\n"
+      - "。"
+      - "；"
+      - "，"
+      - " "
+      - ""
+
+    # 分块大小 (tokens)
+    parent-chunk-size: 800
+    child-chunk-size: 200
+
+    # 重叠大小 (tokens)
+    parent-overlap: 50
+    child-overlap: 20
+
+    # 结构化切分
+    enable-structure-aware: true
+    enable-breadcrumbs: true
+
+    # 保护配置
+    max-recursion-depth: 20
+    max-chunk-size: 10000

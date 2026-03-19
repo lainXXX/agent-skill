@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
@@ -38,7 +39,7 @@ public class SkillInitializer {
     private final ResourcePatternResolver resourcePatternResolver;
     private final VectorStore vectorStore;
     private final Yaml yaml;
-    private final JdbcTemplate jdbcTemplate;
+    private final JdbcTemplate pgVectorJdbcTemplate;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private final ObjectMapper objectMapper;
 
@@ -48,13 +49,13 @@ public class SkillInitializer {
     @Value("${skill.discovery.enabled:true}")
     private boolean enabled;
 
-    public SkillInitializer(ResourceLoader resourceLoader, VectorStore vectorStore, JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+    public SkillInitializer(ResourceLoader resourceLoader, VectorStore vectorStore, @Qualifier("pgVectorJdbcTemplate")JdbcTemplate pgVectorJdbcTemplate, ObjectMapper objectMapper) {
         this.resourcePatternResolver = ResourcePatternUtils.getResourcePatternResolver(resourceLoader);
-        this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(jdbcTemplate);
+        this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(pgVectorJdbcTemplate);
         this.vectorStore = vectorStore;
         this.objectMapper = objectMapper;
         this.yaml = new Yaml();
-        this.jdbcTemplate = jdbcTemplate;
+        this.pgVectorJdbcTemplate = pgVectorJdbcTemplate;
     }
 
     /**
@@ -249,7 +250,7 @@ public class SkillInitializer {
                     "metadataHash", mHash
             );
             String json = objectMapper.writeValueAsString(updates);
-            jdbcTemplate.update(sql, json, docId);
+            pgVectorJdbcTemplate.update(sql, json, docId);
         } catch (Exception e) {
             log.error("SQL 更新元数据失败: docId={}", docId, e);
         }
@@ -398,7 +399,7 @@ public class SkillInitializer {
         WHERE metadata->>'type' = 'skill'
         """;
 
-        return jdbcTemplate.query(sql, (rs) -> {
+        return pgVectorJdbcTemplate.query(sql, (rs) -> {
             Map<String, SkillSnapshot> map = new HashMap<>();
             while (rs.next()) {
                 String name = rs.getString("name");

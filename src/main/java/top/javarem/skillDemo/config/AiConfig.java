@@ -7,19 +7,25 @@ import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
+import org.springframework.ai.minimax.MiniMaxChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 import org.springframework.ai.zhipuai.ZhiPuAiEmbeddingModel;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import top.javarem.skillDemo.advisor.ContextCompressionAdvisor;
 import top.javarem.skillDemo.advisor.MessageFormatAdvisor;
 import top.javarem.skillDemo.advisor.SkillActivationAdvisor;
 
+import javax.sql.DataSource;
 import java.util.Map;
 
 @Configuration
@@ -49,11 +55,12 @@ public class AiConfig {
      * OpenAI ChatClient
      */
     @Bean
-    public ChatClient openAiChatClient(OpenAiChatModel openAiChatModel,
-                                       ChatMemory chatMemory,
-                                       SkillActivationAdvisor skillActivationAdvisor, // 注入
-                                       MessageFormatAdvisor messageFormatAdvisor,
-                                       ContextCompressionAdvisor contextCompressionAdvisor) {    // 注入
+    @Primary
+    public ChatClient openAiChatClient(MiniMaxChatModel openAiChatModel,
+                                        ChatMemory chatMemory,
+                                        SkillActivationAdvisor skillActivationAdvisor, // 注入
+                                        MessageFormatAdvisor messageFormatAdvisor,
+                                        ContextCompressionAdvisor contextCompressionAdvisor) {    // 注入
         return ChatClient.builder(openAiChatModel)
                 .defaultSystem(SYSTEM_PROMPT)
                 // 🚀 设置默认工具上下文，防止工具因缺少上下文而崩溃
@@ -73,7 +80,7 @@ public class AiConfig {
     }
 
     @Bean
-    public ChatClient contextCompressionClient(OpenAiChatModel openAiChatModel) {    // 注入
+    public ChatClient contextCompressionClient(MiniMaxChatModel openAiChatModel) {    // 注入
         return ChatClient.builder(openAiChatModel)
                 .build();
     }
@@ -88,23 +95,95 @@ public class AiConfig {
     }
 
     /**
+     * 为 PgVector 创建专用的数据源
+     */
+    @Bean("pgVectorDataSource")
+    public DataSource pgVectorDataSource(@Value("${spring.ai.vectorstore.pgvector.datasource.driver-class-name}") String driverClassName,
+                                         @Value("${spring.ai.vectorstore.pgvector.datasource.url}") String url,
+                                         @Value("${spring.ai.vectorstore.pgvector.datasource.username}") String username,
+                                         @Value("${spring.ai.vectorstore.pgvector.datasource.password}") String password,
+                                         @Value("${spring.ai.vectorstore.pgvector.datasource.hikari.maximum-pool-size:5}") int maximumPoolSize,
+                                         @Value("${spring.ai.vectorstore.pgvector.datasource.hikari.minimum-idle:2}") int minimumIdle,
+                                         @Value("${spring.ai.vectorstore.pgvector.datasource.hikari.idle-timeout:30000}") long idleTimeout,
+                                         @Value("${spring.ai.vectorstore.pgvector.datasource.hikari.connection-timeout:30000}") long connectionTimeout) {
+        HikariDataSource dataSource = new HikariDataSource();
+        dataSource.setDriverClassName(driverClassName);
+        dataSource.setJdbcUrl(url);
+        dataSource.setUsername(username);
+        dataSource.setPassword(password);
+        // 连接池配置
+        dataSource.setMaximumPoolSize(maximumPoolSize);
+        dataSource.setMinimumIdle(minimumIdle);
+        dataSource.setIdleTimeout(idleTimeout);
+        dataSource.setConnectionTimeout(connectionTimeout);
+        // 确保在启动时连接数据库
+        dataSource.setInitializationFailTimeout(1);  // 设置为1ms，如果连接失败则快速失败
+        dataSource.setConnectionTestQuery("SELECT 1"); // 简单的连接测试查询
+        dataSource.setAutoCommit(true);
+        dataSource.setPoolName("PgVectorHikariPool");
+        return dataSource;
+    }
+
+    /**
+     * 为 PgVector 创建专用的 JdbcTemplate
+     */
+    @Bean("pgVectorJdbcTemplate")
+    public JdbcTemplate pgVectorJdbcTemplate(@Qualifier("pgVectorDataSource") DataSource dataSource) {
+        return new JdbcTemplate(dataSource);
+    }
+
+    // PG 专用的 NamedParameterJdbcTemplate
+    @Bean
+    @Primary
+    public NamedParameterJdbcTemplate namedJdbcTemplate(@Qualifier("pgVectorDataSource") DataSource ds) {
+        return new NamedParameterJdbcTemplate(ds);
+    }
+
+    /**
+     * MySQL 创建主数据源
+     */
+    @Bean("mysqlDataSource")
+    @Primary
+    public DataSource mysqlDataSource(@Value("${spring.datasource.driver-class-name}") String driverClassName,
+                                        @Value("${spring.datasource.url}") String url,
+                                        @Value("${spring.datasource.username}") String username,
+                                        @Value("${spring.datasource.password}") String password,
+                                        @Value("${spring.datasource.hikari.maximum-pool-size:10}") int maximumPoolSize,
+                                        @Value("${spring.datasource.hikari.minimum-idle:5}") int minimumIdle,
+                                        @Value("${spring.datasource.hikari.idle-timeout:30000}") long idleTimeout,
+                                        @Value("${spring.datasource.hikari.connection-timeout:30000}") long connectionTimeout,
+                                        @Value("${spring.datasource.hikari.max-lifetime:1800000}") long maxLifetime) {
+        HikariDataSource dataSource = new HikariDataSource();
+        dataSource.setDriverClassName(driverClassName);
+        dataSource.setJdbcUrl(url);
+        dataSource.setUsername(username);
+        dataSource.setPassword(password);
+        // 连接池配置
+        dataSource.setMaximumPoolSize(maximumPoolSize);
+        dataSource.setMinimumIdle(minimumIdle);
+        dataSource.setIdleTimeout(idleTimeout);
+        dataSource.setConnectionTimeout(connectionTimeout);
+        dataSource.setMaxLifetime(maxLifetime);
+        dataSource.setPoolName("MainHikariPool");
+        return dataSource;
+    }
+
+    @Primary
+    @Bean("mysqlJdbcTemplate")
+    public JdbcTemplate mysqlJdbcTemplate(@Qualifier("mysqlDataSource") DataSource dataSource) {
+        return new JdbcTemplate(dataSource);
+    }
+
+    /**
      * Vector Store
      */
     @Bean
-    public VectorStore vectorStore(@Qualifier("zhiPuAiEmbeddingModel") ZhiPuAiEmbeddingModel zhiPuAiEmbeddingModel) {
-        HikariDataSource dataSource = new HikariDataSource();
-        dataSource.setDriverClassName("org.postgresql.Driver");
-        dataSource.setJdbcUrl("jdbc:postgresql://117.72.210.49:15432/springai");
-        dataSource.setUsername("postgres");
-        dataSource.setPassword("Lain_007");
-        dataSource.setMaximumPoolSize(5);
-        dataSource.setMinimumIdle(2);
+    public VectorStore vectorStore(@Qualifier("openAiEmbeddingModel") OpenAiEmbeddingModel openAiEmbeddingModel,
+                                   @Qualifier("pgVectorJdbcTemplate") JdbcTemplate jdbcTemplate
+                                   ) {
 
-        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
-
-        return PgVectorStore.builder(jdbcTemplate, zhiPuAiEmbeddingModel)
-                .dimensions(1024)
-                .initializeSchema(true)
+        return PgVectorStore.builder(jdbcTemplate, openAiEmbeddingModel)
+                .vectorTableName("vector_store")
                 .build();
     }
 }
